@@ -3,7 +3,9 @@
 //   to the page as ArrowUp/Down/Left/Right, and a web page doesn't move focus on its own.
 // - A focus ring you can see from the sofa.
 // - Google and Apple sign-in are hidden: Google refuses to sign in inside a WebView, so the
-//   page offers email, which works.
+//   page offers email, which works, and goes straight to the email step.
+// - If the app sets window.__popcornTvEmail (the Google account picked on the TV), the email
+//   step is filled in and sent, so the person only types the one-time code.
 (function () {
   if (window.__popcornTvNav) return;
   window.__popcornTvNav = true;
@@ -91,13 +93,50 @@
     }
   }, true);
 
+  // Once per sign-in (sessionStorage survives the page loads in between), so "Other Login
+  // options" and Signup stay reachable afterwards.
+  function once(key) {
+    try {
+      if (sessionStorage.getItem(key)) return false;
+      sessionStorage.setItem(key, "1");
+    } catch (e) { /* No storage: do it anyway. */ }
+    return true;
+  }
+
+  // Moves the page on by itself where there's only one thing to do. True if it did.
+  function autoStep() {
+    var path = location.pathname.replace(/\/+$/, "");
+    if (path === "/login") {
+      var link = document.querySelector('a[href^="/login/email"]');
+      if (link && once("popcornTvEmailStep")) { link.click(); return true; }
+    }
+    var email = window.__popcornTvEmail;
+    if (email && path === "/login/email") {
+      var field = document.querySelector('input[name="identifier"]');
+      var send = document.querySelector('button[name="method"][value="code"]');
+      if (field && send && !field.value && once("popcornTvEmailSent")) {
+        // The page is a React form: set the value the way typing does, so it sees it.
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, email);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        field.dispatchEvent(new Event("change", { bubbles: true }));
+        send.click();
+        return true;
+      }
+    }
+    return false;
+  }
+
   // The page renders after it loads, and moves between steps without reloading. On each new
   // page, focus its starting control once it's there, so the ring shows.
   var tries = 0, page = null;
   function focusFirst() {
+    if (autoStep()) return; // The next page gets its own turn.
+    // The email step draws its button before its field: wait for the field.
+    var waiting = /\/email\/?$/.test(location.pathname) && !document.querySelector('input[name="identifier"]');
     var list = controls();
-    if (list.length) focusOn(preferred(list));
-    else if (++tries < 20) setTimeout(focusFirst, 250);
+    if (list.length && !waiting) return focusOn(preferred(list));
+    if (++tries < 20) return void setTimeout(focusFirst, 250);
+    if (list.length) focusOn(preferred(list)); // Waited long enough: focus what there is.
   }
   setInterval(function () {
     if (location.href === page) return;

@@ -21,9 +21,13 @@ import androidx.compose.ui.viewinterop.AndroidView
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun WebLoginView(url: String, isCallback: (String) -> Boolean, onCallback: (String) -> Unit) {
+fun WebLoginView(url: String, email: String?, isCallback: (String) -> Boolean, onCallback: (String) -> Unit) {
     val context = LocalContext.current
-    val tvScript = remember { context.assets.open(TV_SCRIPT).bufferedReader().use { it.readText() } }
+    val tvScript = remember(email) {
+        val script = context.assets.open(TV_SCRIPT).bufferedReader().use { it.readText() }
+        // The script fills in this email for the person; quoted as a JavaScript string.
+        email?.let { "window.__popcornTvEmail = ${org.json.JSONObject.quote(it)};\n$script" } ?: script
+    }
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = { context ->

@@ -32,7 +32,8 @@ sealed interface LoginMode {
     data class Browser(val request: PkceRequest) : LoginMode
     data class DeviceCode(val code: app.popcorntime.tv.auth.DeviceCode?) : LoginMode
     data object PageIntro : LoginMode
-    data class Page(val request: PkceRequest) : LoginMode
+    /** The login page. [email] is filled in and sent for the person, when they picked one. */
+    data class Page(val request: PkceRequest, val email: String? = null) : LoginMode
     data object Exchanging : LoginMode
 }
 
@@ -134,12 +135,12 @@ class LoginViewModel(private val graph: AppGraph) : ViewModel() {
         }
     }
 
-    /** Opens the in-app login page from its intro. */
-    fun openPage() {
+    /** Opens the in-app login page from its intro, with the email of the TV's Google account if picked. */
+    fun openPage(email: String? = null) {
         job?.cancel()
         job = viewModelScope.launch {
             val request = pkceRequest() ?: return@launch
-            _state.update { it.copy(mode = LoginMode.Page(request), message = null) }
+            _state.update { it.copy(mode = LoginMode.Page(request, email?.takeIf { it.isNotBlank() }), message = null) }
         }
     }
 

@@ -21,8 +21,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // CI passes the run number; local builds use the number here.
-        versionCode = prop("popcorntime.versionCode")?.toInt() ?: 3
-        versionName = prop("popcorntime.versionName") ?: "0.1.2"
+        versionCode = prop("popcorntime.versionCode")?.toInt() ?: 4
+        versionName = prop("popcorntime.versionName") ?: "0.1.3"
 
         buildConfigField("String", "GRAPHQL_SERVER", "\"$graphqlServer\"")
         buildConfigField("String", "AUTH_SERVER", "\"$authServer\"")

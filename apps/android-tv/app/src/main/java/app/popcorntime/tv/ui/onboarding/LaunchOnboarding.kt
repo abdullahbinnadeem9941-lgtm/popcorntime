@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,7 +64,7 @@ private fun Welcome(onNext: () -> Unit) {
     val focus = remember { FocusRequester() }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.onboarding_hello), fontSize = 64.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.onboarding_hello), fontSize = 64.sp, lineHeight = 72.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Spacer(Modifier.height(16.dp))
             Text(stringResource(R.string.onboarding_sound), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(32.dp))
@@ -117,6 +118,8 @@ private fun Manifesto(onNext: () -> Unit) {
         Text(
             cues.at(position)?.text.orEmpty(),
             fontSize = 48.sp,
+            // Its own line height: the theme's is for body text, and wrapped lines overlapped.
+            lineHeight = 58.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             modifier = Modifier.align(Alignment.Center).widthIn(max = 800.dp),
@@ -164,5 +167,10 @@ private fun Timeline(onFinish: () -> Unit) {
             Button(onClick = onFinish, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.onboarding_finish)) }
         }
     }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(Unit) {
+        // The manifesto can move on by itself while its Skip button has focus. Wait for that
+        // screen to go, so its focus doesn't land after this request.
+        withFrameNanos { }
+        focus.requestFocus()
+    }
 }

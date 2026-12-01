@@ -65,6 +65,20 @@ class LoginViewModelTest {
     }
 
     @Test
+    fun `the Google account picked on the TV goes to the login page to fill in`() = runTest(main.dispatcher) {
+        val vm = LoginViewModel(FakeGraph(signedIn = false))
+        advanceUntilIdle()
+        vm.openPage("someone@gmail.com")
+        advanceUntilIdle()
+        assertEquals("someone@gmail.com", (vm.state.value.mode as LoginMode.Page).email)
+
+        vm.closePage()
+        vm.openPage()
+        advanceUntilIdle()
+        assertEquals(null, (vm.state.value.mode as LoginMode.Page).email)
+    }
+
+    @Test
     fun `without a browser or device code, only the login page is offered`() = runTest(main.dispatcher) {
         val vm = LoginViewModel(FakeGraph(signedIn = false))
         advanceUntilIdle()
