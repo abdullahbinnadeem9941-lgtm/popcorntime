@@ -1,5 +1,17 @@
 package app.popcorntime.tv.ui.login
 
+import android.webkit.WebView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import app.popcorntime.tv.auth.LoginLog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,14 +59,7 @@ fun LoginScreen(vm: LoginViewModel) {
         is LoginMode.Page -> {
             BackHandler { vm.closePage() }
             // A new page for each sign-in: the WebView holds on to the request it started with.
-            key(mode.request) {
-                WebLoginView(
-                    url = mode.request.authorizeUrl,
-                    isCallback = mode.request::isCallback,
-                    onCallback = { vm.onCallback(mode.request, it) },
-                    onLeftSignIn = vm::pageLeftSignIn,
-                )
-            }
+            key(mode.request) { LoginPage(mode, vm) }
         }
         else -> Box(
             Modifier.fillMaxSize().padding(horizontal = Safe.horizontal, vertical = Safe.vertical),
@@ -150,4 +155,61 @@ private fun OtherMethods(others: List<LoginMethod>, onUse: (LoginMethod) -> Unit
         }
     }
     if (focusFirst) LaunchedEffect(Unit) { focus.requestFocus() }
+}
+
+/** The login page, and beside it a QR code for typing the email and the code on a phone. */
+@Composable
+private fun LoginPage(mode: LoginMode.Page, vm: LoginViewModel) {
+    val scope = rememberCoroutineScope()
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    var phoneLink by remember { mutableStateOf<String?>(null) }
+    val text = PhonePageText(
+        title = stringResource(R.string.phone_title),
+        email = stringResource(R.string.phone_email),
+        code = stringResource(R.string.phone_code),
+        send = stringResource(R.string.phone_send),
+        sent = stringResource(R.string.phone_sent),
+        failed = stringResource(R.string.phone_failed),
+    )
+    DisposableEffect(Unit) {
+        val server = PhoneEntryServer(text, onEntry = { entry ->
+            scope.launch(Dispatchers.Main) {
+                val (kind, value) = when (entry) {
+                    is PhoneEntry.Email -> "email" to entry.email
+                    is PhoneEntry.Code -> "code" to entry.code
+                }
+                webView?.evaluateJavascript(
+                    "window.__popcornTvFill && window.__popcornTvFill(${JSONObject.quote(kind)}, ${JSONObject.quote(value)})",
+                ) { LoginLog.i("phone entry: $kind -> $it") }
+            }
+        })
+        phoneLink = server.start(scope)
+        onDispose { server.stop() }
+    }
+    Row(Modifier.fillMaxSize()) {
+        WebLoginView(
+            url = mode.request.authorizeUrl,
+            isCallback = mode.request::isCallback,
+            onCallback = { vm.onCallback(mode.request, it) },
+            onLeftSignIn = vm::pageLeftSignIn,
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            onWebView = { webView = it },
+        )
+        phoneLink?.let { PhonePanel(it) }
+    }
+}
+
+@Composable
+private fun PhonePanel(link: String) {
+    Column(
+        Modifier.width(260.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surface).padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(R.string.login_phone_title), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(16.dp))
+        QrCode(content = link, modifier = Modifier.size(180.dp))
+        Spacer(Modifier.height(16.dp))
+        Text(stringResource(R.string.login_phone_hint), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+    }
 }

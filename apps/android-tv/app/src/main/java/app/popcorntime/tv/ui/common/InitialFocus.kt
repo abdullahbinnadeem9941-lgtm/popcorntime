@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.delay
 
 /**
@@ -20,10 +21,14 @@ import kotlinx.coroutines.delay
 @Composable
 fun initialFocus(): Modifier {
     val requester = remember { FocusRequester() }
+    val view = LocalView.current
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(requester) {
         repeat(ATTEMPTS) {
             if (focused) return@LaunchedEffect
+            // After a WebView (the login page) goes, no Android view may have focus, and then
+            // nothing in the app can show it. Take it back for the app first.
+            if (!view.hasFocus()) view.requestFocus()
             runCatching { requester.requestFocus() }
             delay(STEP_MILLIS)
         }

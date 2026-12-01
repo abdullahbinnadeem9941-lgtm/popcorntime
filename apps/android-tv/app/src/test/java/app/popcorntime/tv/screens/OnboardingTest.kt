@@ -1,6 +1,8 @@
 package app.popcorntime.tv.screens
 
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
@@ -32,6 +34,8 @@ class OnboardingTest : ScreenTest() {
         val graph = FakeGraph(signedIn = true).apply { preferences.hasAccountPrefs = false }
         compose.setContent { PopcornTheme { PopcornRoot(graph) } }
         waitForText(str(R.string.onboarding_country_title))
+        // The list opens at the saved country (US), focused, not at the top of the alphabet.
+        waitFor { compose.onAllNodes(hasText(str(R.string.country_us)) and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(str(R.string.onboarding_providers_continue)).select()
         waitFor { graph.preferences.saved.isNotEmpty() }
 

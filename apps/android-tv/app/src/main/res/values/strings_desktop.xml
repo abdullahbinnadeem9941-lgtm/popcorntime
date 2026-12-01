@@ -182,6 +182,14 @@
     <string name="login_browser_failed">Browser sign-in didn\'t finish. Try another way.</string>
     <string name="login_web_intro">Sign in with your email, and Popcorn Time sends you a one-time code. Google sign-in doesn\'t work on this screen.</string>
     <string name="login_start">Sign in</string>
+    <string name="login_phone_title">Type on your phone</string>
+    <string name="login_phone_hint">Scan with a phone on the same Wi-Fi to type your email and the code there.</string>
+    <string name="phone_title">Sign in to Popcorn Time on your TV</string>
+    <string name="phone_email">Your email</string>
+    <string name="phone_code">Code from the email</string>
+    <string name="phone_send">Send to TV</string>
+    <string name="phone_sent">Sent. Look at your TV.</string>
+    <string name="phone_failed">Couldn\'t reach the TV. Is it still showing the sign-in page?</string>
     <string name="login_code_resent">That code didn\'t work, so we sent a new one to %1$s.</string>
     <string name="login_denied">Sign-in was canceled. Try again.</string>
     <string name="login_failed">Sign-in failed. Check your connection and try again.</string>

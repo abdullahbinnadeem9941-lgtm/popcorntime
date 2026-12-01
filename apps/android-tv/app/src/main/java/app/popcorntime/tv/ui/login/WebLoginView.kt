@@ -38,6 +38,9 @@ fun WebLoginView(
     isCallback: (String) -> Boolean,
     onCallback: (String) -> Unit,
     onLeftSignIn: () -> Unit = {},
+    modifier: Modifier = Modifier.fillMaxSize(),
+    /** The WebView once it exists, and null when it's gone, to fill in what the phone sends. */
+    onWebView: (WebView?) -> Unit = {},
 ) {
     val context = LocalContext.current
     val tvScript = remember { context.assets.open(TV_SCRIPT).bufferedReader().use { it.readText() } }
@@ -45,7 +48,7 @@ fun WebLoginView(
     val codeResent = stringResource(R.string.login_code_resent, "%1\$s")
     val pageText = JSONObject().put("codeResent", codeResent).toString()
     AndroidView(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier,
         factory = { context ->
             // Debug builds: inspect the login page from a computer (chrome://inspect over adb).
             WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
@@ -144,9 +147,13 @@ fun WebLoginView(
                 WebStorage.getInstance().deleteAllData()
                 CookieManager.getInstance().removeAllCookies { loadUrl(url) }
                 requestFocus()
+                onWebView(this)
             }
         },
-        onRelease = { it.destroy() },
+        onRelease = {
+            onWebView(null)
+            it.destroy()
+        },
     )
 }
 

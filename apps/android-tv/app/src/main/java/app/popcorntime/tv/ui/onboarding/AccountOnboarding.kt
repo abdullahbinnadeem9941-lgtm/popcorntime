@@ -1,5 +1,7 @@
 package app.popcorntime.tv.ui.onboarding
 
+import app.popcorntime.tv.ui.common.initialFocus
+import androidx.compose.foundation.lazy.rememberLazyListState
 import android.annotation.SuppressLint
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -112,13 +114,15 @@ private fun PreferencesStep(start: UserPrefs, onContinue: (UserPrefs) -> Unit) {
             .map { it to (DesktopStrings.countryName(it.code)?.let(context::getString) ?: it.code) }
             .sortedWith { a, b -> collator.compare(a.second, b.second) }
     }
-    val focus = remember { FocusRequester() }
+    // Start at the saved country, not at the top of the list: it's the one to keep.
+    val startFocus = initialFocus()
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = countries.indexOfFirst { it.first == country }.coerceAtLeast(0))
     val inCountry = DesktopStrings.inCountry(country.code)?.let { stringResource(it) } ?: ""
 
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
         Column(Modifier.weight(1f)) {
             Header(R.string.onboarding_country_title, stringResource(R.string.onboarding_country_description))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(countries, key = { it.first.code }) { (c, name) ->
                     ListItem(
                         selected = c == country,
@@ -127,7 +131,7 @@ private fun PreferencesStep(start: UserPrefs, onContinue: (UserPrefs) -> Unit) {
                             if (language !in c.languages) language = c.defaultLanguage
                         },
                         headlineContent = { Text(name) },
-                        modifier = if (c == country) Modifier.focusRequester(focus) else Modifier,
+                        modifier = if (c == country) startFocus else Modifier,
                     )
                 }
             }
@@ -147,7 +151,6 @@ private fun PreferencesStep(start: UserPrefs, onContinue: (UserPrefs) -> Unit) {
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }
 
 internal enum class ProviderCategory(val label: Int) {

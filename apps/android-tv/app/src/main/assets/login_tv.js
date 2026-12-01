@@ -118,6 +118,7 @@
     if (!email || !email.value) return false;
     try {
       sessionStorage.setItem("popcornTvResend", email.value);
+      sessionStorage.setItem("popcornTvResendNotice", email.value);
       sessionStorage.removeItem("popcornTvEmailStep");
     } catch (e) { return false; }
     var challenge = window.__popcornTvLoginChallenge;
@@ -143,6 +144,34 @@
     }
     notice.textContent = text;
   }
+
+  // From the phone (PhoneEntryServer): the email or the code, typed there and filled in here.
+  window.__popcornTvFill = function (kind, value) {
+    var path = location.pathname.replace(/\/+$/, "");
+    var code = codeField();
+    if (kind === "code") {
+      if (!code || code.disabled) return "not-code-step";
+      setValue(code, value);
+      return "ok";
+    }
+    var email = document.querySelector('input[name="identifier"]:not([type="hidden"])');
+    var send = document.querySelector('button[name="method"][value="code"]');
+    if (path === "/login/email" && email && send && !code) {
+      setValue(email, value);
+      send.click();
+      return "ok";
+    }
+    // Anywhere else (the first step, or a code step for another email): start the email step
+    // again with this one, the way a wrong code does.
+    try {
+      sessionStorage.setItem("popcornTvResend", value);
+      sessionStorage.removeItem("popcornTvEmailStep");
+    } catch (e) { return "no-storage"; }
+    var challenge = window.__popcornTvLoginChallenge;
+    if (challenge) location.assign("/login?login_challenge=" + encodeURIComponent(challenge));
+    else if (path === "/login") autoStep();
+    return "ok";
+  };
 
   var disabledSince = 0;
   var sentCode = null;
@@ -216,7 +245,6 @@
       if (field && send && !field.value) {
         try {
           sessionStorage.removeItem("popcornTvResend");
-          sessionStorage.setItem("popcornTvResendNotice", resend);
         } catch (e) { return false; }
         setValue(field, resend);
         send.click();
