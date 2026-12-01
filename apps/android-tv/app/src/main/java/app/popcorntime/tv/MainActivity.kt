@@ -3,12 +3,14 @@ package app.popcorntime.tv
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import app.popcorntime.tv.ui.PopcornRoot
+import app.popcorntime.tv.ui.common.ConfirmKeyGate
 import app.popcorntime.tv.ui.theme.PopcornTheme
 
 /** AppCompatActivity, so the app language follows the account on Android 12 and lower too. */
@@ -26,6 +28,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        if (!ConfirmKeyGate.allow(event)) true else super.dispatchKeyEvent(event)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

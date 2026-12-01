@@ -31,6 +31,7 @@ import app.popcorntime.tv.data.model.Trailer
 import app.popcorntime.tv.data.model.VideoSource
 import app.popcorntime.tv.ui.player.TrailerPlayer
 import app.popcorntime.tv.i18n.DesktopStrings
+import app.popcorntime.tv.ui.common.ConfirmKeyGate
 import app.popcorntime.tv.ui.common.SignInPrompt
 import app.popcorntime.tv.ui.details.DetailsScreen
 import app.popcorntime.tv.ui.details.DetailsViewModel
@@ -61,6 +62,7 @@ fun PopcornRoot(graph: AppGraph, deepLink: Uri? = null, onDeepLinkHandled: () ->
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val current = session ?: return@Box // Null only while the stores load: a frame or two.
         val s = settings ?: return@Box
+        LaunchedEffect(s.onboardingComplete) { ConfirmKeyGate.screenChanged() }
         if (!s.onboardingComplete) {
             // Desktop's first-run screens come before anything else, account or not.
             LaunchOnboarding(onDone = { scope.launch { graph.settings.update { it.copy(onboardingComplete = true) } } })
@@ -73,6 +75,11 @@ fun PopcornRoot(graph: AppGraph, deepLink: Uri? = null, onDeepLinkHandled: () ->
 @Composable
 private fun MainNav(graph: AppGraph, signedIn: Boolean, deepLink: Uri?, onDeepLinkHandled: () -> Unit) {
     val nav = rememberNavController()
+    DisposableEffect(nav) {
+        val listener = NavController.OnDestinationChangedListener { _, _, _ -> ConfirmKeyGate.screenChanged() }
+        nav.addOnDestinationChangedListener(listener)
+        onDispose { nav.removeOnDestinationChangedListener(listener) }
+    }
     LaunchedEffect(signedIn) {
         // Interface language follows the account, or the guest's choice: now, then after each change.
         graph.applyLanguage(graph.preferences.current().language)

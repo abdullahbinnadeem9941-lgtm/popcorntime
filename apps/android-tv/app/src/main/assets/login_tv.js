@@ -4,8 +4,8 @@
 // - A focus ring you can see from the sofa.
 // - Google and Apple sign-in are hidden: Google refuses to sign in inside a WebView, so the
 //   page offers email, which works, and goes straight to the email step.
-// - If the app sets window.__popcornTvEmail (the Google account picked on the TV), the email
-//   step is filled in and sent, so the person only types the one-time code.
+// - Signup and Login links keep the app's login challenge (window.__popcornTvLoginChallenge),
+//   so signing up comes back to the app.
 (function () {
   if (window.__popcornTvNav) return;
   window.__popcornTvNav = true;
@@ -14,7 +14,10 @@
   style.textContent =
     'button[name="provider"]{display:none!important}' +
     ":focus{outline:3px solid #E5484D!important;outline-offset:3px!important;" +
-    "box-shadow:0 0 0 7px rgba(229,72,77,.35)!important}";
+    "box-shadow:0 0 0 7px rgba(229,72,77,.35)!important}" +
+    // The one-time code's boxes are drawn over an invisible field: ring the boxes instead.
+    "[data-input-otp-container]:focus-within{outline:3px solid #E5484D!important;" +
+    "outline-offset:6px!important;border-radius:8px}";
   (document.head || document.documentElement).appendChild(style);
 
   var FOCUSABLE =
@@ -93,6 +96,51 @@
     }
   }, true);
 
+  // A wrong one-time code stays in its boxes with an error under them, and there was no way
+  // to type it again from a remote. Once the code is complete, if the page shows something new
+  // without moving on (the error), empty the code and focus it for another try.
+  function codeField() {
+    return document.querySelector('input[data-input-otp], input[autocomplete="one-time-code"], input[name="code"]');
+  }
+
+  function setValue(field, value) {
+    // The page is a React form: set the value the way typing does, so it sees it.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  var sentCode = null;
+  setInterval(function () {
+    var field = codeField();
+    var length = field && (field.maxLength > 0 ? field.maxLength : 6);
+    if (!field || field.value.length < length) { sentCode = null; return; }
+    var text = (document.querySelector("main") || document.body).innerText;
+    if (!sentCode) { sentCode = { page: location.href, text: text, at: Date.now() }; return; }
+    if (location.href === sentCode.page && text !== sentCode.text && Date.now() - sentCode.at > 800) {
+      sentCode = null;
+      setValue(field, "");
+      if (!field.disabled) focusOn(field);
+    }
+  }, 400);
+
+  // The login page's Signup link (and the signup page's Login link) drop Hydra's login
+  // challenge, so finishing there would land on the website instead of coming back to the
+  // app. With the challenge, the site carries on with the app's sign-in.
+  document.addEventListener("click", function (event) {
+    var challenge = window.__popcornTvLoginChallenge;
+    var link = challenge && event.target.closest && event.target.closest("a[href]");
+    if (!link) return;
+    var target;
+    try { target = new URL(link.getAttribute("href"), location.href); } catch (e) { return; }
+    var path = target.pathname.replace(/\/+$/, "");
+    if (target.host !== location.host || (path !== "/signup" && path !== "/login")) return;
+    if (target.searchParams.get("login_challenge") || target.searchParams.get("flow")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    location.assign(path + "?login_challenge=" + encodeURIComponent(challenge));
+  }, true);
+
   // Once per sign-in (sessionStorage survives the page loads in between), so "Other Login
   // options" and Signup stay reachable afterwards.
   function once(key) {
@@ -109,19 +157,6 @@
     if (path === "/login") {
       var link = document.querySelector('a[href^="/login/email"]');
       if (link && once("popcornTvEmailStep")) { link.click(); return true; }
-    }
-    var email = window.__popcornTvEmail;
-    if (email && path === "/login/email") {
-      var field = document.querySelector('input[name="identifier"]');
-      var send = document.querySelector('button[name="method"][value="code"]');
-      if (field && send && !field.value && once("popcornTvEmailSent")) {
-        // The page is a React form: set the value the way typing does, so it sees it.
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, email);
-        field.dispatchEvent(new Event("input", { bubbles: true }));
-        field.dispatchEvent(new Event("change", { bubbles: true }));
-        send.click();
-        return true;
-      }
     }
     return false;
   }

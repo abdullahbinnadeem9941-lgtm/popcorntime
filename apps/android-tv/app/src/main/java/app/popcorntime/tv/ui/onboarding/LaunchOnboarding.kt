@@ -21,7 +21,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,6 +38,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import app.popcorntime.tv.R
+import app.popcorntime.tv.ui.common.ConfirmKeyGate
+import app.popcorntime.tv.ui.common.initialFocus
 import app.popcorntime.tv.ui.theme.Safe
 import kotlinx.coroutines.delay
 
@@ -52,6 +53,7 @@ private enum class LaunchStep { WELCOME, MANIFESTO, TIMELINE }
 fun LaunchOnboarding(onDone: () -> Unit) {
     var step by rememberSaveable { mutableStateOf(LaunchStep.WELCOME) }
     BackHandler(enabled = step != LaunchStep.WELCOME) { step = LaunchStep.entries[step.ordinal - 1] }
+    LaunchedEffect(step) { ConfirmKeyGate.screenChanged() }
     when (step) {
         LaunchStep.WELCOME -> Welcome(onNext = { step = LaunchStep.MANIFESTO })
         LaunchStep.MANIFESTO -> Manifesto(onNext = { step = LaunchStep.TIMELINE })
@@ -144,7 +146,6 @@ private val milestones = listOf(
 /** The roadmap, as on desktop. Finish ends the first-run screens. */
 @Composable
 private fun Timeline(onFinish: () -> Unit) {
-    val focus = remember { FocusRequester() }
     Row(
         Modifier.fillMaxSize().padding(horizontal = Safe.horizontal, vertical = Safe.vertical),
         horizontalArrangement = Arrangement.spacedBy(48.dp),
@@ -164,13 +165,8 @@ private fun Timeline(onFinish: () -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.timeline_github), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(16.dp))
-            Button(onClick = onFinish, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.onboarding_finish)) }
+            // The manifesto can move on by itself while its Skip button has focus.
+            Button(onClick = onFinish, modifier = initialFocus()) { Text(stringResource(R.string.onboarding_finish)) }
         }
-    }
-    LaunchedEffect(Unit) {
-        // The manifesto can move on by itself while its Skip button has focus. Wait for that
-        // screen to go, so its focus doesn't land after this request.
-        withFrameNanos { }
-        focus.requestFocus()
     }
 }

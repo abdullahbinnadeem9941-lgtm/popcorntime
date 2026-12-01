@@ -1,12 +1,6 @@
 package app.popcorntime.tv.ui.login
 
-import android.accounts.AccountManager
-import android.app.Activity
-import android.content.Context
-import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +14,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,8 +32,11 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
+import app.popcorntime.tv.BuildConfig
 import app.popcorntime.tv.R
 import app.popcorntime.tv.auth.DeviceCode
+import app.popcorntime.tv.ui.common.ConfirmKeyGate
+import app.popcorntime.tv.ui.common.initialFocus
 import app.popcorntime.tv.ui.common.openInBrowser
 import app.popcorntime.tv.ui.components.QrCode
 import app.popcorntime.tv.ui.theme.Safe
@@ -46,15 +44,20 @@ import app.popcorntime.tv.ui.theme.Safe
 @Composable
 fun LoginScreen(vm: LoginViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
+    // The login page replaces this screen and back: an OK pressed on one mustn't land on the other.
+    LaunchedEffect(state.mode::class) { ConfirmKeyGate.screenChanged() }
     when (val mode = state.mode) {
         is LoginMode.Page -> {
             BackHandler { vm.closePage() }
-            WebLoginView(
-                url = mode.request.authorizeUrl,
-                email = mode.email,
-                isCallback = mode.request::isCallback,
-                onCallback = { vm.onCallback(mode.request, it) },
-            )
+            // A new page for each sign-in: the WebView holds on to the request it started with.
+            key(mode.request) {
+                WebLoginView(
+                    url = mode.request.authorizeUrl,
+                    isCallback = mode.request::isCallback,
+                    onCallback = { vm.onCallback(mode.request, it) },
+                    onLeftSignIn = vm::pageLeftSignIn,
+                )
+            }
         }
         else -> Box(
             Modifier.fillMaxSize().padding(horizontal = Safe.horizontal, vertical = Safe.vertical),
@@ -74,7 +77,9 @@ fun LoginScreen(vm: LoginViewModel) {
                 }
                 state.message?.let {
                     Spacer(Modifier.height(24.dp))
-                    Text(stringResource(it), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge)
+                    // Debug builds add the cause, like "(invalid_grant)", for testing on a TV.
+                    val detail = state.detail?.takeIf { BuildConfig.DEBUG }?.let { d -> " ($d)" }.orEmpty()
+                    Text(stringResource(it) + detail, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }
@@ -118,48 +123,15 @@ private fun DeviceCodePanel(code: DeviceCode?) {
     }
 }
 
-/**
- * Sign-in by email on the login page. Where the TV can share its Google account, its email is
- * filled in and sent for the person, so all that's left is the one-time code from that inbox.
- */
 @Composable
-private fun PageIntroPanel(onStart: (email: String?) -> Unit) {
-    val context = LocalContext.current
-    val focus = remember { FocusRequester() }
-    val chooser = remember { googleAccountChooser(context) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val email = result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
-        if (result.resultCode == Activity.RESULT_OK && email != null) onStart(email)
-    }
+private fun PageIntroPanel(onStart: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = 640.dp)) {
-        val intro = if (chooser != null) R.string.login_web_intro else R.string.login_no_email_intro
-        Text(stringResource(intro), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.login_web_intro), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
         Spacer(Modifier.height(24.dp))
-        if (chooser != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Button(onClick = { pick.launch(chooser) }, modifier = Modifier.focusRequester(focus)) {
-                    Text(stringResource(R.string.login_google_account))
-                }
-                OutlinedButton(onClick = { onStart(null) }) { Text(stringResource(R.string.login_other_email)) }
-            }
-        } else {
-            Button(onClick = { onStart(null) }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.login_start)) }
-        }
+        // Back from the login page, its WebView had focus and lets go of it late.
+        Button(onClick = onStart, modifier = initialFocus()) { Text(stringResource(R.string.login_start)) }
     }
-    LaunchedEffect(Unit) { focus.requestFocus() }
 }
-
-/** The system's Google account picker, or null on a TV without one or without a Google account. */
-private fun googleAccountChooser(context: Context): Intent? {
-    val google = "com.google"
-    if (AccountManager.get(context).getAccountsByType(google).isEmpty() && !hasAccountTypeAuthenticator(context, google)) return null
-    val intent = AccountManager.newChooseAccountIntent(null, null, arrayOf(google), null, null, null, null)
-    return intent.takeIf { it.resolveActivity(context.packageManager) != null }
-}
-
-/** Accounts of other apps are hidden from this one, so ask whether Google accounts exist at all. */
-private fun hasAccountTypeAuthenticator(context: Context, type: String): Boolean =
-    AccountManager.get(context).authenticatorTypes.any { it.type == type }
 
 /** "Instead" buttons for the other ways to sign in. The code screen has no button of its own, so the first one takes focus. */
 @Composable

@@ -2,6 +2,7 @@ package app.popcorntime.tv.ui
 
 import app.popcorntime.tv.R
 import app.popcorntime.tv.auth.LoopbackReceiver
+import app.popcorntime.tv.auth.OAuthException
 import app.popcorntime.tv.auth.PkceRequest
 import app.popcorntime.tv.auth.Session
 import app.popcorntime.tv.screens.FakeGraph
@@ -65,17 +66,56 @@ class LoginViewModelTest {
     }
 
     @Test
-    fun `the Google account picked on the TV goes to the login page to fill in`() = runTest(main.dispatcher) {
-        val vm = LoginViewModel(FakeGraph(signedIn = false))
+    fun `a code for an earlier sign-in on this screen is redeemed with that sign-in's verifier`() = runTest(main.dispatcher) {
+        // Sign-up on the website, Back, then Sign in again: the first sign-in's code can still come back.
+        val graph = FakeGraph(signedIn = false)
+        val vm = LoginViewModel(graph)
         advanceUntilIdle()
-        vm.openPage("someone@gmail.com")
+        vm.openPage()
         advanceUntilIdle()
-        assertEquals("someone@gmail.com", (vm.state.value.mode as LoginMode.Page).email)
-
+        val first = (vm.state.value.mode as LoginMode.Page).request
         vm.closePage()
         vm.openPage()
         advanceUntilIdle()
-        assertEquals(null, (vm.state.value.mode as LoginMode.Page).email)
+        val second = (vm.state.value.mode as LoginMode.Page).request
+        vm.onCallback(second, "${PkceRequest.REDIRECT_URI}?code=abc&state=${first.state}")
+        advanceUntilIdle()
+        assertEquals(listOf(first.codeVerifier), graph.oauthApi.exchangedVerifiers)
+        assertTrue(graph.tokenStore.session.value is Session.SignedIn)
+    }
+
+    @Test
+    fun `a failed exchange says why`() = runTest(main.dispatcher) {
+        val graph = FakeGraph(signedIn = false)
+        graph.oauthApi.exchangeError = OAuthException("invalid_grant", "The code has expired")
+        val vm = LoginViewModel(graph)
+        advanceUntilIdle()
+        vm.openPage()
+        advanceUntilIdle()
+        val request = (vm.state.value.mode as LoginMode.Page).request
+        vm.onCallback(request, "${PkceRequest.REDIRECT_URI}?code=abc&state=${request.state}")
+        advanceUntilIdle()
+        assertEquals(LoginMode.PageIntro, vm.state.value.mode)
+        assertEquals(R.string.login_failed, vm.state.value.message)
+        assertEquals("invalid_grant: The code has expired", vm.state.value.detail)
+    }
+
+    @Test
+    fun `leaving sign-in for the website starts it again, a couple of times at most`() = runTest(main.dispatcher) {
+        val vm = LoginViewModel(FakeGraph(signedIn = false))
+        advanceUntilIdle()
+        vm.openPage()
+        advanceUntilIdle()
+        val first = (vm.state.value.mode as LoginMode.Page).request
+        vm.pageLeftSignIn()
+        advanceUntilIdle()
+        assertTrue((vm.state.value.mode as LoginMode.Page).request !== first)
+        vm.pageLeftSignIn()
+        advanceUntilIdle()
+        vm.pageLeftSignIn()
+        advanceUntilIdle()
+        assertEquals(LoginMode.PageIntro, vm.state.value.mode)
+        assertEquals("left_sign_in", vm.state.value.detail)
     }
 
     @Test

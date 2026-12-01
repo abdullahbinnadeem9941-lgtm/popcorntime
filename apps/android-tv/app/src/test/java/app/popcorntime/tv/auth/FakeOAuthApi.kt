@@ -17,7 +17,14 @@ class FakeOAuthApi(
         pollCount.incrementAndGet()
         return if (polls.isEmpty()) PollResult.Pending else polls.removeAt(0)
     }
-    override suspend fun exchangeCode(code: String, codeVerifier: String, redirectUri: String) = Tokens("a", "r")
+    /** The verifiers codes were exchanged with, in order. */
+    val exchangedVerifiers = mutableListOf<String>()
+    var exchangeError: Exception? = null
+    override suspend fun exchangeCode(code: String, codeVerifier: String, redirectUri: String): Tokens {
+        exchangedVerifiers += codeVerifier
+        exchangeError?.let { throw it }
+        return Tokens("a", "r")
+    }
     override suspend fun refresh(refreshToken: String): RefreshResult {
         refreshCount.incrementAndGet()
         refreshDelay()
