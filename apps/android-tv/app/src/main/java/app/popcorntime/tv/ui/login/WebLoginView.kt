@@ -16,8 +16,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import app.popcorntime.tv.BuildConfig
+import app.popcorntime.tv.R
 import app.popcorntime.tv.auth.LoginLog
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONObject
@@ -39,6 +41,9 @@ fun WebLoginView(
 ) {
     val context = LocalContext.current
     val tvScript = remember { context.assets.open(TV_SCRIPT).bufferedReader().use { it.readText() } }
+    // Text the script shows on the page, in the app's language. %1$s stays for the script to fill.
+    val codeResent = stringResource(R.string.login_code_resent, "%1\$s")
+    val pageText = JSONObject().put("codeResent", codeResent).toString()
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = { context ->
@@ -78,6 +83,7 @@ fun WebLoginView(
                     /** Values the script reads, quoted as JavaScript strings. */
                     private fun scriptFor(): String = buildString {
                         loginChallenge?.let { append("window.__popcornTvLoginChallenge = ${JSONObject.quote(it)};\n") }
+                        append("window.__popcornTvText = $pageText;\n")
                         append(tvScript)
                     }
 
@@ -152,16 +158,13 @@ internal fun isLoginSite(url: String): Boolean {
     return url.startsWith("https://") && (host == "popcorntime.app" || host.endsWith(".popcorntime.app"))
 }
 
-/** Where the website's sign-in, sign-up and consent steps live. Anywhere else, sign-in is over. */
-private val SIGN_IN_PATHS = listOf("/login", "/signup", "/registration", "/verification", "/recovery", "/consent", "/error", "/oauth2", "/self-service")
-
 /**
- * True when the page has gone on to the website itself, like its home page after sign-up
- * without a login challenge. The accounts host is all sign-in; the site has sign-in pages.
+ * True when the page has gone on to the website's home page, where sign-up without a login
+ * challenge used to end. Only the home page: every sign-in step lives somewhere else (consent,
+ * for one, is at /auth/consent), and taking one of those for "left" restarts a working sign-in.
  */
 internal fun leftSignIn(url: String): Boolean {
     val parsed = url.toHttpUrlOrNull() ?: return false
     if (!isLoginSite(url) || parsed.host.startsWith("accounts.")) return false
-    val path = parsed.encodedPath.trimEnd('/')
-    return SIGN_IN_PATHS.none { path == it || path.startsWith("$it/") }
+    return parsed.encodedPath.trimEnd('/').isEmpty()
 }

@@ -35,7 +35,6 @@ import androidx.tv.material3.Text
 import app.popcorntime.tv.BuildConfig
 import app.popcorntime.tv.R
 import app.popcorntime.tv.auth.DeviceCode
-import app.popcorntime.tv.ui.common.ConfirmKeyGate
 import app.popcorntime.tv.ui.common.initialFocus
 import app.popcorntime.tv.ui.common.openInBrowser
 import app.popcorntime.tv.ui.components.QrCode
@@ -44,8 +43,6 @@ import app.popcorntime.tv.ui.theme.Safe
 @Composable
 fun LoginScreen(vm: LoginViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
-    // The login page replaces this screen and back: an OK pressed on one mustn't land on the other.
-    LaunchedEffect(state.mode::class) { ConfirmKeyGate.screenChanged() }
     when (val mode = state.mode) {
         is LoginMode.Page -> {
             BackHandler { vm.closePage() }

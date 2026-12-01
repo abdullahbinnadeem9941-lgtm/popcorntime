@@ -38,7 +38,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import app.popcorntime.tv.R
-import app.popcorntime.tv.ui.common.ConfirmKeyGate
 import app.popcorntime.tv.ui.common.initialFocus
 import app.popcorntime.tv.ui.theme.Safe
 import kotlinx.coroutines.delay
@@ -53,7 +52,6 @@ private enum class LaunchStep { WELCOME, MANIFESTO, TIMELINE }
 fun LaunchOnboarding(onDone: () -> Unit) {
     var step by rememberSaveable { mutableStateOf(LaunchStep.WELCOME) }
     BackHandler(enabled = step != LaunchStep.WELCOME) { step = LaunchStep.entries[step.ordinal - 1] }
-    LaunchedEffect(step) { ConfirmKeyGate.screenChanged() }
     when (step) {
         LaunchStep.WELCOME -> Welcome(onNext = { step = LaunchStep.MANIFESTO })
         LaunchStep.MANIFESTO -> Manifesto(onNext = { step = LaunchStep.TIMELINE })

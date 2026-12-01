@@ -62,10 +62,12 @@ fun PopcornRoot(graph: AppGraph, deepLink: Uri? = null, onDeepLinkHandled: () ->
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val current = session ?: return@Box // Null only while the stores load: a frame or two.
         val s = settings ?: return@Box
-        LaunchedEffect(s.onboardingComplete) { ConfirmKeyGate.screenChanged() }
         if (!s.onboardingComplete) {
             // Desktop's first-run screens come before anything else, account or not.
-            LaunchOnboarding(onDone = { scope.launch { graph.settings.update { it.copy(onboardingComplete = true) } } })
+            LaunchOnboarding(onDone = {
+                ConfirmKeyGate.screenChanged() // Home comes next: its first poster mustn't get this OK.
+                scope.launch { graph.settings.update { it.copy(onboardingComplete = true) } }
+            })
         } else {
             MainNav(graph, signedIn = current is Session.SignedIn, deepLink = deepLink, onDeepLinkHandled = onDeepLinkHandled)
         }

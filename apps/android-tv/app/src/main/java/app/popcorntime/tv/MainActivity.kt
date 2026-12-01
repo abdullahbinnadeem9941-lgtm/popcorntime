@@ -30,7 +30,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        if (!ConfirmKeyGate.allow(event)) true else super.dispatchKeyEvent(event)
+        if (!ConfirmKeyGate.allow(event, currentFocus)) true else super.dispatchKeyEvent(event)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

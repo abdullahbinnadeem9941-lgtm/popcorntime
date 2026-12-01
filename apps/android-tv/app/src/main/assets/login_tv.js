@@ -110,9 +110,58 @@
     field.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
+  // After a wrong code the site disables the code field for good ("go back to get a new
+  // code"). Do that for the person: back to the email step with the app's login challenge,
+  // send the same email again (it's in the page), and say so on the new code step.
+  function resendCode() {
+    var email = document.querySelector('input[name="identifier"]');
+    if (!email || !email.value) return false;
+    try {
+      sessionStorage.setItem("popcornTvResend", email.value);
+      sessionStorage.removeItem("popcornTvEmailStep");
+    } catch (e) { return false; }
+    var challenge = window.__popcornTvLoginChallenge;
+    if (challenge) {
+      location.assign("/login?login_challenge=" + encodeURIComponent(challenge));
+    } else {
+      var back = document.querySelector('a[href="/login"]');
+      if (!back) return false;
+      back.click();
+    }
+    return true;
+  }
+
+  function showNotice(text) {
+    var notice = document.getElementById("popcorn-tv-notice");
+    if (!notice) {
+      notice = document.createElement("div");
+      notice.id = "popcorn-tv-notice";
+      notice.setAttribute("role", "status");
+      notice.style.cssText = "position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2147483647;" +
+        "background:#E5484D;color:#fff;padding:12px 20px;border-radius:8px;font:600 18px/1.4 sans-serif;max-width:80%;text-align:center";
+      document.body.appendChild(notice);
+    }
+    notice.textContent = text;
+  }
+
+  var disabledSince = 0;
   var sentCode = null;
   setInterval(function () {
     var field = codeField();
+    var resent = null;
+    try { resent = sessionStorage.getItem("popcornTvResendNotice"); } catch (e) { /* none */ }
+    if (field && !field.disabled && resent) {
+      var text = (window.__popcornTvText && window.__popcornTvText.codeResent) || "";
+      if (text) showNotice(text.replace("%1$s", resent));
+      try { sessionStorage.removeItem("popcornTvResendNotice"); } catch (e) { /* shown once anyway */ }
+    }
+    if (field && field.disabled) {
+      if (!disabledSince) disabledSince = Date.now();
+      // A right code moves on within a moment; a wrong one leaves the field disabled.
+      if (Date.now() - disabledSince > 2000) { disabledSince = 0; resendCode(); }
+      return;
+    }
+    disabledSince = 0;
     var length = field && (field.maxLength > 0 ? field.maxLength : 6);
     if (!field || field.value.length < length) { sentCode = null; return; }
     var text = (document.querySelector("main") || document.body).innerText;
@@ -157,6 +206,22 @@
     if (path === "/login") {
       var link = document.querySelector('a[href^="/login/email"]');
       if (link && once("popcornTvEmailStep")) { link.click(); return true; }
+    }
+    // Sending a new code after a wrong one: fill in the same email and send it.
+    var resend = null;
+    try { resend = sessionStorage.getItem("popcornTvResend"); } catch (e) { /* no resend */ }
+    if (resend && path === "/login/email") {
+      var field = document.querySelector('input[name="identifier"]:not([type="hidden"])');
+      var send = document.querySelector('button[name="method"][value="code"]');
+      if (field && send && !field.value) {
+        try {
+          sessionStorage.removeItem("popcornTvResend");
+          sessionStorage.setItem("popcornTvResendNotice", resend);
+        } catch (e) { return false; }
+        setValue(field, resend);
+        send.click();
+        return true;
+      }
     }
     return false;
   }

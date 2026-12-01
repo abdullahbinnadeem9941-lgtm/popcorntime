@@ -24,9 +24,12 @@ class LoginTvScriptTest {
     }
 
     @Test
-    fun `the website's own pages, not its sign-in steps, mean sign-in was left`() {
+    fun `only the website's home page means sign-in was left`() {
         assertTrue(leftSignIn("https://watch.popcorntime.app/"))
-        assertTrue(leftSignIn("https://watch.popcorntime.app/movies/123"))
+        assertTrue(leftSignIn("https://watch.popcorntime.app"))
+        // Consent comes right before the app gets its code (seen on the LCD).
+        assertFalse(leftSignIn("https://watch.popcorntime.app/auth/consent?consent_challenge=x"))
+        assertFalse(leftSignIn("https://watch.popcorntime.app/movies/123"))
         assertFalse(leftSignIn("https://watch.popcorntime.app/login/email?flow=x"))
         assertFalse(leftSignIn("https://watch.popcorntime.app/signup?login_challenge=x"))
         assertFalse(leftSignIn("https://watch.popcorntime.app/verification?flow=x"))
