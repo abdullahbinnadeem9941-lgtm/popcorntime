@@ -1,8 +1,7 @@
 package app.popcorntime.tv
 
 import android.content.Context
-import android.content.Intent
-import androidx.core.net.toUri
+import app.popcorntime.tv.ui.common.realBrowser
 import app.popcorntime.tv.analytics.Analytics
 import app.popcorntime.tv.analytics.NoAnalytics
 import app.popcorntime.tv.analytics.PostHogAnalytics
@@ -66,12 +65,8 @@ class AppContainer(private val context: Context) : AppGraph {
 
     override val loopback: LoopbackReceiver = SocketLoopbackReceiver()
 
-    /** Only browsers handle an arbitrary web page; provider apps and YouTube don't. */
-    override fun hasBrowser(): Boolean {
-        val intent = Intent(Intent.ACTION_VIEW, "https://www.example.com/".toUri())
-            .addCategory(Intent.CATEGORY_BROWSABLE)
-        return context.packageManager.queryIntentActivities(intent, 0).isNotEmpty()
-    }
+    /** A browser that can sign in with Google, as on desktop. WebView stand-ins don't count. */
+    override fun hasBrowser(): Boolean = context.packageManager.realBrowser() != null
 
     private val apiHttp: OkHttpClient = baseHttp.newBuilder()
         .addInterceptor(AuthInterceptor(tokenStore))

@@ -139,7 +139,7 @@
     "loginBrowserInstructions": "Finish signing in on the page that opened in your browser. This screen moves on by itself when you're done.",
     "loginBrowserAgain": "Open the browser again",
     "loginBrowserFailed": "Browser sign-in didn't finish. Try another way.",
-    "loginWebIntro": "Sign in with your Popcorn Time email and password. Google sign-in isn't available on this screen.",
+    "loginWebIntro": "Sign in with your email, and Popcorn Time sends you a one-time code. Google sign-in doesn't work on this screen.",
     "loginStart": "Sign in",
     "loginDenied": "Sign-in was canceled. Try again.",
     "loginFailed": "Sign-in failed. Check your connection and try again.",

@@ -180,7 +180,7 @@
     <string name="login_browser_instructions">Finish signing in on the page that opened in your browser. This screen moves on by itself when you\'re done.</string>
     <string name="login_browser_again">Open the browser again</string>
     <string name="login_browser_failed">Browser sign-in didn\'t finish. Try another way.</string>
-    <string name="login_web_intro">Sign in with your Popcorn Time email and password. Google sign-in isn\'t available on this screen.</string>
+    <string name="login_web_intro">Sign in with your email, and Popcorn Time sends you a one-time code. Google sign-in doesn\'t work on this screen.</string>
     <string name="login_start">Sign in</string>
     <string name="login_denied">Sign-in was canceled. Try again.</string>
     <string name="login_failed">Sign-in failed. Check your connection and try again.</string>
