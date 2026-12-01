@@ -6,7 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.os.Build
+import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.tvprovider.media.tv.Channel
 import androidx.tvprovider.media.tv.ChannelLogoUtils
@@ -34,15 +34,15 @@ object NoHomeChannels : HomeChannels {
 
 /**
  * A preview channel named after the app, plus Watch Next entries, through the TV provider.
- * Only TVs on Android 8.0+ have one; elsewhere every call does nothing.
+ * Only TVs (leanback) have one; elsewhere every call does nothing.
  */
 class TvHomeChannels(private val context: Context) : HomeChannels {
     private val resolver = context.contentResolver
     private val prefs = context.getSharedPreferences("home_channels", Context.MODE_PRIVATE)
 
+    /** The app needs Android 8.0 anyway, which every TV with a home screen channel API runs. */
     val supported: Boolean
-        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        get() = context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
 
     override fun publish(titles: List<Title>) {
         if (!supported) return
@@ -93,7 +93,6 @@ class TvHomeChannels(private val context: Context) : HomeChannels {
     private fun channelExists(id: Long): Boolean =
         resolver.query(TvContractCompat.buildChannelUri(id), null, null, null, null)?.use { it.moveToFirst() } ?: false
 
-    @SuppressLint("RestrictedApi")
     private fun deleteProgramsIn(channelId: Long) {
         val ids = mutableListOf<Long>()
         resolver.query(TvContractCompat.buildPreviewProgramsUriForChannel(channelId), arrayOf(TvContractCompat.PreviewPrograms._ID), null, null, null)?.use {
@@ -125,17 +124,39 @@ class TvHomeChannels(private val context: Context) : HomeChannels {
     }
 }
 
-/** The fields a preview or Watch Next program shares: what it is and where Select goes. */
-@Suppress("UNCHECKED_CAST")
-internal fun <T : androidx.tvprovider.media.tv.BasePreviewProgram.Builder<T>> T.fill(title: Title): T = apply {
-    setType(if (title.kind == MediaKind.SHOW) TvContractCompat.PreviewPrograms.TYPE_TV_SERIES else TvContractCompat.PreviewPrograms.TYPE_MOVIE)
+/**
+ * What a program is and where Select goes.
+ *
+ * These setters are public, documented API, but tvprovider declares them on a base builder class
+ * marked library-internal, so lint flags every call. Google's TV samples suppress it the same way.
+ */
+@SuppressLint("RestrictedApi")
+internal fun PreviewProgram.Builder.fill(title: Title): PreviewProgram.Builder = apply {
+    setType(programType(title))
     setTitle(title.title)
     title.overview?.let { setDescription(it) }
     title.year?.let { setReleaseDate(it.toString()) }
     Images.card(title.poster)?.let {
-        setPosterArtUri(android.net.Uri.parse(it))
+        setPosterArtUri(Uri.parse(it))
         setPosterArtAspectRatio(TvContractCompat.PreviewPrograms.ASPECT_RATIO_2_3)
     }
     setInternalProviderId(title.id.toString())
     setIntentUri(DeepLinks.details(title.id))
-} as T
+}
+
+@SuppressLint("RestrictedApi")
+internal fun WatchNextProgram.Builder.fill(title: Title): WatchNextProgram.Builder = apply {
+    setType(programType(title))
+    setTitle(title.title)
+    title.overview?.let { setDescription(it) }
+    title.year?.let { setReleaseDate(it.toString()) }
+    Images.card(title.poster)?.let {
+        setPosterArtUri(Uri.parse(it))
+        setPosterArtAspectRatio(TvContractCompat.PreviewPrograms.ASPECT_RATIO_2_3)
+    }
+    setInternalProviderId(title.id.toString())
+    setIntentUri(DeepLinks.details(title.id))
+}
+
+private fun programType(title: Title) =
+    if (title.kind == MediaKind.SHOW) TvContractCompat.PreviewPrograms.TYPE_TV_SERIES else TvContractCompat.PreviewPrograms.TYPE_MOVIE
