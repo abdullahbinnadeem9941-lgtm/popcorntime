@@ -82,6 +82,10 @@ android {
     testOptions {
         // Robolectric UI tests read the app's real resources and manifest.
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Robolectric downloads its Android image itself; use the same Maven Central mirror.
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/")
+        }
     }
 
     lint {
