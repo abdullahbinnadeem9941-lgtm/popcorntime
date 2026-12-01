@@ -33,7 +33,7 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import app.popcorntime.tv.R
 import app.popcorntime.tv.auth.DeviceCode
-import app.popcorntime.tv.ui.common.openUrl
+import app.popcorntime.tv.ui.common.openInBrowser
 import app.popcorntime.tv.ui.components.QrCode
 import app.popcorntime.tv.ui.theme.Safe
 
@@ -79,7 +79,7 @@ fun LoginScreen(vm: LoginViewModel) {
 private fun BrowserPanel(mode: LoginMode.Browser, vm: LoginViewModel) {
     val context = LocalContext.current
     val focus = remember { FocusRequester() }
-    val open = { if (!context.openUrl(mode.request.authorizeUrl)) vm.browserUnavailable() }
+    val open = { if (!context.openInBrowser(mode.request.authorizeUrl)) vm.browserUnavailable() }
     LaunchedEffect(mode.request) { open() }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = 640.dp)) {
         Text(stringResource(R.string.login_browser_instructions), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
