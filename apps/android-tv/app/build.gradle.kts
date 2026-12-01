@@ -21,8 +21,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // CI passes the run number; local builds use the number here.
-        versionCode = prop("popcorntime.versionCode")?.toInt() ?: 2
-        versionName = prop("popcorntime.versionName") ?: "0.1.1"
+        versionCode = prop("popcorntime.versionCode")?.toInt() ?: 3
+        versionName = prop("popcorntime.versionName") ?: "0.1.2"
 
         buildConfigField("String", "GRAPHQL_SERVER", "\"$graphqlServer\"")
         buildConfigField("String", "AUTH_SERVER", "\"$authServer\"")
@@ -39,6 +39,14 @@ android {
     }
 
     signingConfigs {
+        // One debug key for everyone (apps/android-tv/debug.keystore), so a debug build from
+        // any machine or CI installs over another without wiping the app's data.
+        getByName("debug") {
+            storeFile = rootProject.file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             prop("popcorntime.signing.storeFile")?.let { storeFile = file(it) }
             storePassword = prop("popcorntime.signing.storePassword")

@@ -16,12 +16,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,6 +52,27 @@ fun HomeScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     var focused by remember { mutableStateOf<Title?>(null) }
 
+    // Focus starts on the first poster, and coming back to home returns it to what opened the
+    // other screen: a header button or a card. Saved with the back stack entry.
+    var returnTo by rememberSaveable { mutableStateOf<String?>(null) }
+    val search = remember { FocusRequester() }
+    val settingsButton = remember { FocusRequester() }
+    val signInButton = remember { FocusRequester() }
+    val card = remember { FocusRequester() }
+    val content = state as? HomeUiState.Content
+    LaunchedEffect(content != null) {
+        if (content == null) return@LaunchedEffect
+        val target = when (returnTo) {
+            SEARCH -> search
+            SETTINGS -> settingsButton
+            SIGN_IN -> if (signedIn) search else signInButton
+            else -> card
+        }
+        withFrameNanos { } // Let the rows lay out first: their cards are created then.
+        // The target may not be on screen (a card scrolled away): fall back to Search.
+        runCatching { target.requestFocus() }.onFailure { runCatching { search.requestFocus() } }
+    }
+
     Box(Modifier.fillMaxSize()) {
         val hero = focused ?: (state as? HomeUiState.Content)?.rows?.topMovies?.firstOrNull()
         Backdrop(hero?.backdrop, Modifier.fillMaxWidth().height(360.dp))
@@ -56,10 +82,16 @@ fun HomeScreen(
                 Modifier.padding(horizontal = Safe.horizontal),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Button(onClick = onSearch) { Text(stringResource(R.string.nav_search)) }
-                Button(onClick = onSettings) { Text(stringResource(R.string.settings_title)) }
+                Button(onClick = { returnTo = SEARCH; onSearch() }, modifier = Modifier.focusRequester(search)) {
+                    Text(stringResource(R.string.nav_search))
+                }
+                Button(onClick = { returnTo = SETTINGS; onSettings() }, modifier = Modifier.focusRequester(settingsButton)) {
+                    Text(stringResource(R.string.settings_title))
+                }
                 if (!signedIn) {
-                    Button(onClick = onSignIn) { Text(stringResource(R.string.guest_sign_in)) }
+                    Button(onClick = { returnTo = SIGN_IN; onSignIn() }, modifier = Modifier.focusRequester(signInButton)) {
+                        Text(stringResource(R.string.guest_sign_in))
+                    }
                 }
             }
             Hero(hero, Modifier.padding(horizontal = Safe.horizontal).height(180.dp))
@@ -76,10 +108,26 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(24.dp),
                     contentPadding = PaddingValues(bottom = 48.dp),
                 ) {
-                    item { MediaRow(R.string.home_top_movies, s.rows.topMovies, onOpen) { focused = it } }
-                    item { MediaRow(R.string.home_top_shows, s.rows.topShows, onOpen) { focused = it } }
-                    item { MediaRow(R.string.home_new_movies, s.rows.newMovies, onOpen) { focused = it } }
-                    item { MediaRow(R.string.home_new_shows, s.rows.newShows, onOpen) { focused = it } }
+                    val rows = listOf(
+                        R.string.home_top_movies to s.rows.topMovies,
+                        R.string.home_top_shows to s.rows.topShows,
+                        R.string.home_new_movies to s.rows.newMovies,
+                        R.string.home_new_shows to s.rows.newShows,
+                    )
+                    // The card to focus: the one that was opened, else the first poster.
+                    val opened = returnTo?.takeIf { it.startsWith(CARD) }?.removePrefix(CARD)
+                    val first = rows.firstOrNull { it.second.isNotEmpty() }?.let { "${it.first}:${it.second.first().id}" }
+                    val focusKey = opened ?: first
+                    rows.forEach { (title, items) ->
+                        item {
+                            MediaRow(
+                                title, items,
+                                onOpen = { id -> returnTo = "$CARD$title:$id"; onOpen(id) },
+                                focusId = focusKey?.takeIf { it.startsWith("$title:") }?.substringAfter(':')?.toIntOrNull(),
+                                focusRequester = card,
+                            ) { focused = it }
+                        }
+                    }
                 }
             }
         }
@@ -105,6 +153,8 @@ private fun MediaRow(
     @StringRes title: Int,
     items: List<Title>,
     onOpen: (Int) -> Unit,
+    focusId: Int?,
+    focusRequester: FocusRequester,
     onFocus: (Title) -> Unit,
 ) {
     if (items.isEmpty()) return
@@ -120,7 +170,12 @@ private fun MediaRow(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             items(items, key = { it.id }) { media ->
-                MediaCardView(media, onClick = { onOpen(media.id) }, onFocus = { onFocus(media) })
+                MediaCardView(
+                    media,
+                    onClick = { onOpen(media.id) },
+                    onFocus = { onFocus(media) },
+                    modifier = if (media.id == focusId) Modifier.focusRequester(focusRequester) else Modifier,
+                )
             }
         }
     }
@@ -130,3 +185,9 @@ private fun MediaRow(
 private fun Centered(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
 }
+
+// What opened the screen on top of home, to return focus to it.
+private const val SEARCH = "search"
+private const val SETTINGS = "settings"
+private const val SIGN_IN = "sign-in"
+private const val CARD = "card:"

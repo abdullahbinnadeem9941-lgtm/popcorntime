@@ -7,3 +7,6 @@ local.properties
 captures/
 *.jks
 *.keystore
+# The shared debug key, so debug builds from any machine update each other in place.
+# Not a secret: it uses the standard debug passwords. Release keys stay out of git.
+!/debug.keystore

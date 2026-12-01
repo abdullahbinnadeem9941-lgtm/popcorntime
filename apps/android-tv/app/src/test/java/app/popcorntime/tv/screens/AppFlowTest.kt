@@ -39,9 +39,13 @@ class AppFlowTest : ScreenTest() {
     }
 
     @Test
-    fun `D-pad moves from the header into the first row`() {
+    fun `focus starts on the first poster, and the D-pad moves between header and rows`() {
         start()
-        compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        waitFor { compose.onAllNodes(hasText("Arrival") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        // Up reaches the header button above the poster; Left moves along the header.
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+        compose.onNodeWithText(str(R.string.settings_title)).assertIsFocused()
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionLeft) }
         compose.onNodeWithText(str(R.string.nav_search)).assertIsFocused()
         compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
         // Focus leaves the header for the first card, and the hero follows it.
@@ -63,6 +67,18 @@ class AppFlowTest : ScreenTest() {
 
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         waitForText(str(R.string.home_top_movies))
+        // Back on home, focus returns to the card that was opened.
+        waitFor { compose.onAllNodes(hasText("Heat") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun `Back from settings returns focus to the Settings button`() {
+        start()
+        compose.onNodeWithText(str(R.string.settings_title)).select()
+        waitForText(str(R.string.preferences_country_description))
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitForText(str(R.string.home_top_movies))
+        waitFor { compose.onAllNodes(hasText(str(R.string.settings_title)) and isFocused()).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
