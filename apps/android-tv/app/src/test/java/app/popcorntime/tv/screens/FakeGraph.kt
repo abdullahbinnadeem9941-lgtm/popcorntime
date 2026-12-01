@@ -5,11 +5,14 @@ import app.popcorntime.tv.auth.DeviceCodeFlow
 import app.popcorntime.tv.auth.FakeOAuthApi
 import app.popcorntime.tv.auth.InMemoryTokenStore
 import app.popcorntime.tv.auth.LoopbackReceiver
+import app.popcorntime.tv.data.api.LinkResolver
 import app.popcorntime.tv.auth.SessionManager
 import app.popcorntime.tv.auth.Tokens
 import app.popcorntime.tv.data.model.HomeRows
 import app.popcorntime.tv.data.model.MediaKind
 import app.popcorntime.tv.data.model.Title
+import app.popcorntime.tv.data.model.Trailer
+import app.popcorntime.tv.data.model.VideoSource
 import app.popcorntime.tv.data.model.WatchOption
 import app.popcorntime.tv.data.repo.UserPrefs
 import app.popcorntime.tv.ui.FakeCatalog
@@ -40,10 +43,12 @@ class FakeGraph(
             overview = "A linguist meets visitors.",
             genres = listOf("SCIENCE_FICTION"),
             watchOptions = listOf(WatchOption("nfx", "Netflix", null, "hash1", listOf("FLATRATE"))),
+            trailers = listOf(Trailer(VideoSource.YOUTUBE, "tFMo3UJ4B4g")),
         )
     }
     override val preferences = FakePrefs(UserPrefs("US", "en"))
     override val providers = FakeProviders()
+    override val links = LinkResolver { "https://www.netflix.com/title/80117470" }
     override val clientId = "test-client"
 
     val languages = mutableListOf<String>()

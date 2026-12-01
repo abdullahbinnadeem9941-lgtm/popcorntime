@@ -13,6 +13,8 @@ import app.popcorntime.tv.auth.OAuthApi
 import app.popcorntime.tv.auth.SessionManager
 import app.popcorntime.tv.auth.TokenAuthenticator
 import app.popcorntime.tv.auth.TokenStore
+import app.popcorntime.tv.data.api.HttpLinkResolver
+import app.popcorntime.tv.data.api.LinkResolver
 import app.popcorntime.tv.data.repo.Catalog
 import app.popcorntime.tv.data.repo.DataStoreLocalPrefs
 import app.popcorntime.tv.data.repo.MediaRepository
@@ -78,6 +80,7 @@ class AppContainer(private val context: Context) : AppGraph {
         tokenStore.current != null
     }
     override val providers: ProviderSource = ProvidersRepository(apollo)
+    override val links: LinkResolver = HttpLinkResolver(baseHttp)
 
     private companion object {
         const val USER_AGENT = "popcorntime-android-tv/" + BuildConfig.VERSION_NAME

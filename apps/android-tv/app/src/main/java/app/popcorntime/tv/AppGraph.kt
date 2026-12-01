@@ -5,6 +5,7 @@ import app.popcorntime.tv.auth.LoopbackReceiver
 import app.popcorntime.tv.auth.OAuthApi
 import app.popcorntime.tv.auth.SessionManager
 import app.popcorntime.tv.auth.TokenStore
+import app.popcorntime.tv.data.api.LinkResolver
 import app.popcorntime.tv.data.repo.Catalog
 import app.popcorntime.tv.data.repo.PrefsSource
 import app.popcorntime.tv.data.repo.ProviderSource
@@ -17,6 +18,7 @@ interface AppGraph {
     val catalog: Catalog
     val preferences: PrefsSource
     val providers: ProviderSource
+    val links: LinkResolver
 
     /** Client ID for the login page. */
     val clientId: String

@@ -45,6 +45,9 @@
     <string name="details_no_providers">Not available to stream in your country right now.</string>
     <string name="details_trailers">Trailers</string>
     <string name="details_trailer">Trailer %1$d (%2$s)</string>
+    <string name="player_failed">This trailer can\'t play here.</string>
+    <string name="player_open_elsewhere">Open in another app</string>
+    <string name="details_install_provider">Opening Google Play so you can install %1$s.</string>
     <string name="details_cant_open">No app on this TV can open that link.</string>
     <string name="settings_providers_error">Couldn\'t load providers.</string>
     <plurals name="settings_favorites_count">
