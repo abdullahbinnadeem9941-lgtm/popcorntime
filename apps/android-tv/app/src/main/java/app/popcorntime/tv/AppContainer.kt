@@ -1,10 +1,14 @@
 package app.popcorntime.tv
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import app.popcorntime.tv.auth.AuthInterceptor
 import app.popcorntime.tv.auth.DeviceCodeFlow
 import app.popcorntime.tv.auth.EncryptedTokenStore
 import app.popcorntime.tv.auth.HydraOAuthApi
+import app.popcorntime.tv.auth.LoopbackReceiver
+import app.popcorntime.tv.auth.SocketLoopbackReceiver
 import app.popcorntime.tv.auth.OAuthApi
 import app.popcorntime.tv.auth.SessionManager
 import app.popcorntime.tv.auth.TokenAuthenticator
@@ -23,7 +27,7 @@ import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
 /** Manual dependency wiring. Hilt can replace this once there are more screens. */
-class AppContainer(context: Context) : AppGraph {
+class AppContainer(private val context: Context) : AppGraph {
     private val baseHttp: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
@@ -49,6 +53,15 @@ class AppContainer(context: Context) : AppGraph {
     override fun deviceCodeFlow() = DeviceCodeFlow(oauthApi)
 
     override fun applyLanguage(language: String) = AppLanguage.apply(language)
+
+    override val loopback: LoopbackReceiver = SocketLoopbackReceiver()
+
+    /** Only browsers handle an arbitrary web page; provider apps and YouTube don't. */
+    override fun hasBrowser(): Boolean {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.example.com/"))
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+        return context.packageManager.queryIntentActivities(intent, 0).isNotEmpty()
+    }
 
     private val apiHttp: OkHttpClient = baseHttp.newBuilder()
         .addInterceptor(AuthInterceptor(tokenStore))

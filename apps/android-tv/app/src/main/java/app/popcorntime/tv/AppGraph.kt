@@ -1,6 +1,7 @@
 package app.popcorntime.tv
 
 import app.popcorntime.tv.auth.DeviceCodeFlow
+import app.popcorntime.tv.auth.LoopbackReceiver
 import app.popcorntime.tv.auth.OAuthApi
 import app.popcorntime.tv.auth.SessionManager
 import app.popcorntime.tv.auth.TokenStore
@@ -24,6 +25,12 @@ interface AppGraph {
     val deviceCodeLogin: Boolean
 
     fun deviceCodeFlow(): DeviceCodeFlow
+
+    /** Desktop's sign-in: the browser comes back to 127.0.0.1:8085. */
+    val loopback: LoopbackReceiver
+
+    /** Whether the TV has a web browser to sign in with, as desktop does. */
+    fun hasBrowser(): Boolean
 
     /** Switches the interface language. Tests replace it so the activity isn't recreated. */
     fun applyLanguage(language: String)

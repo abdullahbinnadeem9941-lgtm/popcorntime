@@ -4,6 +4,7 @@ import app.popcorntime.tv.AppGraph
 import app.popcorntime.tv.auth.DeviceCodeFlow
 import app.popcorntime.tv.auth.FakeOAuthApi
 import app.popcorntime.tv.auth.InMemoryTokenStore
+import app.popcorntime.tv.auth.LoopbackReceiver
 import app.popcorntime.tv.auth.SessionManager
 import app.popcorntime.tv.auth.Tokens
 import app.popcorntime.tv.data.model.HomeRows
@@ -14,11 +15,15 @@ import app.popcorntime.tv.data.repo.UserPrefs
 import app.popcorntime.tv.ui.FakeCatalog
 import app.popcorntime.tv.ui.FakePrefs
 import app.popcorntime.tv.ui.FakeProviders
+import kotlinx.coroutines.awaitCancellation
 
 /** The whole app on fakes: no network, no Keystore. */
 class FakeGraph(
     signedIn: Boolean = true,
     override val deviceCodeLogin: Boolean = false,
+    private val browser: Boolean = false,
+    /** What the browser sends back; never returns by default, like a person still signing in. */
+    override val loopback: LoopbackReceiver = LoopbackReceiver { awaitCancellation() },
 ) : AppGraph {
     override val tokenStore = InMemoryTokenStore(if (signedIn) Tokens("access", "refresh") else null)
     override val oauthApi = FakeOAuthApi()
@@ -44,6 +49,7 @@ class FakeGraph(
     val languages = mutableListOf<String>()
 
     override fun deviceCodeFlow() = DeviceCodeFlow(oauthApi)
+    override fun hasBrowser() = browser
     override fun applyLanguage(language: String) {
         languages += language
     }
